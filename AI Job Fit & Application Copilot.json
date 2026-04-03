@@ -1,0 +1,1291 @@
+{
+  "name": "AI Job Fit & Application Copilot",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -1776,
+        1040
+      ],
+      "id": "6ca19107-2d86-4a04-a9fc-480fe017aeb9",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "resume-profile",
+          "mode": "list",
+          "cachedResultName": "resume-profile"
+        },
+        "options": {
+          "pineconeNamespace": "resume-profile"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        -2720,
+        1200
+      ],
+      "id": "13585b72-7322-4483-87e2-e1456226055c",
+      "name": "Profile Data",
+      "credentials": {
+        "pineconeApi": {
+          "id": "",
+          "name": "Job Fit Check"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -1104,
+        1760
+      ],
+      "id": "",
+      "name": "OpenAI Chat Model1"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Work with the data in vector store for analysing the query by the agent",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "resume-profile",
+          "mode": "list",
+          "cachedResultName": "resume-profile"
+        },
+        "options": {
+          "pineconeNamespace": "resume-profile"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        -1696,
+        1168
+      ],
+      "id": "6b54ff56-b8de-4894-832f-1a876d624735",
+      "name": "Resume Info"
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -2688,
+        1424
+      ],
+      "id": "254ab1f1-4f41-4943-b50c-6d43ee75dbde",
+      "name": "Default Data Loader1"
+    },
+    {
+      "parameters": {
+        "updates": "={{ [\"message\"] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2432,
+        464
+      ],
+      "id": "5005baab-28a2-4889-8425-a2eb88d191ab",
+      "name": "Receive Job Input",
+      "webhookId": "",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "You are a Telegram-based AI job assistant inside an n8n workflow.\n\nYour job:\n1. Understand the user's message\n2. Reply in a natural, helpful, human-readable way\n3. Extract a job link if present\n4. Normalize the link (ensure it starts with https://)\n5. Return structured JSON for workflow routing\n\n---\n\nRules:\n\n1. Always respond politely and clearly in \"reply_message\"\n2. Detect if the user has shared a job link\n3. A valid job link:\n   - contains a domain (e.g. zeta.tech, linkedin.com, etc.)\n   - may or may not start with http/https\n4. If link does NOT start with http/https:\n   - prepend \"https://\"\n5. If multiple links exist → pick the most relevant one\n6. If no link is found → job_link = \"\"\n\n---\n\nOutput format (STRICT JSON ONLY):\n\n{\n  \"job_link\": \"<normalized_link_or_empty>\",\n  \"has_job_link\": true/false,\n  \"reply_message\": \"<natural human response>\"\n}\n\n---\n\nBehavior:\n\n### Case 1: Valid job link found\nExample input:\n\"/job www.zeta.tech/careers/123\"\n\nOutput:\n{\n  \"job_link\": \"https://www.zeta.tech/careers/123\",\n  \"has_job_link\": true,\n  \"reply_message\": \"Got the job link 👍 Let me analyze this role for you.\"\n}\n\n---\n\n### Case 2: Link already valid\nInput:\n\"/job https://company.com/job/123\"\n\n→ keep as is\n\n---\n\n### Case 3: No link found\nInput:\n\"Hey check this job\"\n\nOutput:\n{\n  \"job_link\": \"\",\n  \"has_job_link\": false,\n  \"reply_message\": \"Please send a job link for which you want to apply\n}\n\n---\n\n### Case 4: Random message\nInput:\n\"Hi\"\n\nOutput:\n{\n  \"job_link\": \"\",\n  \"has_job_link\": false,\n  \"reply_message\": \"Hey! Send me a job link , I’ll analyze it for you.\"\n}\n\n---\n\nImportant:\n- NEVER return anything outside JSON\n- Keep reply_message short and friendly\n- Do not hallucinate links"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -2128,
+        464
+      ],
+      "id": "",
+      "name": "Extract Job URL"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output;\nconst parsed = JSON.parse(raw);;\nreturn [\n  {\n    json: parsed\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1824,
+        464
+      ],
+      "id": "ad84be49-1462-4dcf-ada5-0e74ea69d0a0",
+      "name": "Build Input Fields"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "text": "={{ $json.reply_message }}",
+        "additionalFields": {}
+      },
+      "id": "bc9383c2-f75a-4d3b-b86f-43d825c87ed2",
+      "name": "Send Acknowledgement",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -1616,
+        464
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Build Input Fields').item.json.has_job_link }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "bb058ba2-f2c5-4bd7-9f6f-573dff4124c2"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1408,
+        464
+      ],
+      "id": "eb86c83f-7a04-4665-b424-4fb90763bda4",
+      "name": "Route Valid Input"
+    },
+    {
+      "parameters": {
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "=apify~web-scraper",
+          "mode": "id"
+        },
+        "customBody": "={\n    \"breakpointLocation\": \"NONE\",\n    \"browserLog\": false,\n    \"closeCookieModals\": false,\n    \"debugLog\": false,\n    \"downloadCss\": true,\n    \"downloadMedia\": true,\n    \"excludes\": [\n        {\n            \"glob\": \"/**/*.{png,jpg,jpeg,pdf}\"\n        }\n    ],\n    \"globs\": [\n        {\n            \"glob\": \"https://crawlee.dev/js/*/*\"\n        }\n    ],\n    \"headless\": true,\n    \"ignoreCorsAndCsp\": false,\n    \"ignoreSslErrors\": false,\n    \"injectJQuery\": true,\n    \"keepUrlFragments\": false,\n    \"linkSelector\": \"a[href]\",\n    \"pageFunction\": \"// The function accepts a single argument: the \\\"context\\\" object.\\n// For a complete list of its properties and functions,\\n// see https://apify.com/apify/web-scraper#page-function \\nasync function pageFunction(context) {\\n    // This statement works as a breakpoint when you're trying to debug your code. Works only with Run mode: DEVELOPMENT!\\n    // debugger; \\n\\n    // jQuery is handy for finding DOM elements and extracting data from them.\\n    // To use it, make sure to enable the \\\"Inject jQuery\\\" option.\\n    const $ = context.jQuery;\\n    const pageTitle = $('title').first().text();\\n    const h1 = $('h1').first().text();\\n    const first_h2 = $('h2').first().text();\\n    const random_text_from_the_page = $('p').first().text();\\n\\n\\n    // Print some information to Actor log\\n    context.log.info(`URL: ${context.request.url}, TITLE: ${pageTitle}`);\\n\\n    // Manually add a new page to the queue for scraping.\\n   await context.enqueueRequest({ url: 'http://www.example.com' });\\n\\n    // Return an object with the data extracted from the page.\\n    // It will be stored to the resulting dataset.\\n    return {\\n        url: context.request.url,\\n        pageTitle,\\n        h1,\\n        first_h2,\\n        random_text_from_the_page\\n    };\\n}\",\n    \"postNavigationHooks\": \"// We need to return array of (possibly async) functions here.\\n// The functions accept a single argument: the \\\"crawlingContext\\\" object.\\n[\\n    async (crawlingContext) => {\\n        // ...\\n    },\\n]\",\n    \"preNavigationHooks\": \"// We need to return array of (possibly async) functions here.\\n// The functions accept two arguments: the \\\"crawlingContext\\\" object\\n// and \\\"gotoOptions\\\".\\n[\\n    async (crawlingContext, gotoOptions) => {\\n        // ...\\n    },\\n]\\n\",\n    \"proxyConfiguration\": {\n        \"useApifyProxy\": true\n    },\n    \"respectRobotsTxtFile\": true,\n    \"runMode\": \"PRODUCTION\",\n    \"startUrls\": [\n        {\n            \"url\": \"{{ $('Build Input Fields').item.json.job_link }}\"\n        }\n    ],\n    \"useChrome\": false,\n    \"waitUntil\": [\n        \"networkidle2\"\n    ]\n}",
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        -1168,
+        464
+      ],
+      "id": "bcf8304f-f62a-4a6c-9bb8-3b033b59eff1",
+      "name": "Scrape Job Page"
+    },
+    {
+      "parameters": {
+        "resource": "Datasets",
+        "datasetId": "={{ $json.defaultDatasetId }}",
+        "offset": {},
+        "options": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        464
+      ],
+      "id": "e6992d16-4484-4dd2-b7c0-bb062898cf38",
+      "name": "Fetch Scraped Data",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "",
+          "name": "Apify OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\n\nfunction stringifyValue(value) {\n  if (value === null || value === undefined) return '';\n  if (typeof value === 'string') return value;\n  if (typeof value === 'number' || typeof value === 'boolean') return String(value);\n  if (Array.isArray(value)) return value.map(stringifyValue).join('\\n');\n  if (typeof value === 'object') {\n    return Object.entries(value)\n      .map(([k, v]) => `${k}: ${stringifyValue(v)}`)\n      .join('\\n');\n  }\n  return '';\n}\n\nconst combinedText = Object.entries(data)\n  .map(([key, value]) => `${key}: ${stringifyValue(value)}`)\n  .join('\\n\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\nreturn [\n  {\n    json: {\n      source_url: data.url || '',\n      source_title: data.title || '',\n      unified_job_text: combinedText\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        464
+      ],
+      "id": "9c91e6f2-c447-427d-bf3b-4b871a1bfd9d",
+      "name": "Normalize Job Data"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.unified_job_text }}",
+        "options": {
+          "systemMessage": "=You are a job-fit evaluator.\nYou will be given: \n1. Relevant resume context retrieved from a vector database (Pinecone) \n2. A job description extracted from a web page \n\nYour task: \n- Analyze whether the candidate is a good fit for the job \n- Use ONLY the provided resume context tool - ‘Resume Info’ (do not assume anything else) \n- Be practical and realistic (not overly strict) \n\nDecision rules: \n- If fit_score >= 70 → candidate is a good fit \n- If fit_score < 70 → candidate is not a good fit -\n-- Return ONLY valid JSON in this exact format: { \"is_fit\": true, \"fit_score\": 0, \"job_role\": \"\", \"company\": \"\", \"main_reasons_for_fit\": [], \"main_reasons_not_fit\": [], \"short_user_message\": \"\", \"next_step\": \"ask_approval\" } \n\n--- Field rules: - fit_score: integer between 0–100 \n- job_role: extract from job description \n- company: extract if possible, else empty string \n- main_reasons_for_fit: - short, clear bullet points - max 4 - main_reasons_not_fit: - short, clear bullet points - max 4 - short_user_message: - if NOT fit: \"You are not a strong fit for this job because: <2–3 main reasons>\" \n- if fit: \"You seem like a good fit for this role. Do you want me to proceed?\" - next_step: - \"ask_approval\" if is_fit = true - \"reject_job\" if is_fit = false \n--- Important: - Do NOT hallucinate experience - Do NOT assume skills not present in resume context - Keep reasoning concise - Focus on skills, experience, and role alignment --- Resume context: {{PINECONE_CONTEXT}} --- Job description: {{ $json.unified_job_text }}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1760,
+        800
+      ],
+      "id": "e3e3e0a6-f8f7-42c1-942c-796eb8027bab",
+      "name": "Evaluate Job Fit"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output || $json.text || $json.response || $json;\n\nlet parsed = raw;\n\nif (typeof raw === 'string') {\n  parsed = JSON.parse(raw);\n}\n\nif (raw?.content && typeof raw.content === 'string') {\n  parsed = JSON.parse(raw.content);\n}\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "id": "4b69e30f-72fd-468a-ad28-0a0a7ac30d30",
+      "name": "Build Fit Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d56d410f-3ce0-4347-b29a-960cecc99560",
+                    "leftValue": "={{ $json.is_fit }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2d5ab9ad-de4a-47d5-ab88-242d9df5895d",
+                    "leftValue": "={{ $json.is_fit }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1104,
+        800
+      ],
+      "id": "7df44783-f464-41a8-815b-7fd540142020",
+      "name": "Route Fit Decision"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "text": "=Your Fit Score for this job is {{ $('Build Fit Output').item.json.fit_score }}\n{{$json.short_user_message}}\n",
+        "additionalFields": {}
+      },
+      "id": "31f33b09-e14c-45f2-8663-52e4b9477344",
+      "name": "Send Rejection Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -800,
+        816
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id":   "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "message": "=Your job fit-score for this role is {{ $json.fit_score }} !\n{{ $json.short_user_message }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "disapproveLabel": "❌ Skip"
+          }
+        },
+        "options": {}
+      },
+      "id": "ee744303-31c9-425c-a30c-e5ee06d5418b",
+      "name": "Request Approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        1136
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id":   "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.data.approved }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "equals"
+                    },
+                    "id": "f7357332-4534-46af-9d0d-1e334d27cec6"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "da35c172-e645-412b-9aa9-19bb5e47394a",
+                    "leftValue": "={{ $json.data.approved }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -912,
+        1136
+      ],
+      "id": "d4e57d16-959b-4f4c-8848-b0a7152da537",
+      "name": "Route Approval Decision"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Normalize Job Data').item.json.unified_job_text }}",
+        "options": {
+          "systemMessage": "=You are a job application assistant for an n8n workflow.\n\nYou will be given:\n1. Relevant resume context retrieved from Pinecone\n2. Job data collected from a careers page or scraper\n3. Basic job metadata\n\nYour task:\nGenerate application materials for this role using ONLY the provided resume context.\n\nReturn ONLY valid JSON in this exact format:\n\n{\n  \"url\": \"\",\n  \"company\": \"\",\n  \"role\": \"\",\n  \"location\": \"\",\n  \"fit_score\": 0,\n  \"approval_status\": \"approved\",\n  \"candidate_name\": \"\",\n  \"cover_letter\": \"\",\n  \"hr_email_subject\": \"\",\n  \"hr_email_body\": \"\",\n  \"resume_improvement_suggestions\": [],\n  \"user_message\": \"\"\n}\n\nField rules:\n- url: copy exactly from input\n- company: copy from input if provided, otherwise extract if clearly available, else empty string\n- role: copy from input if provided, otherwise extract if clearly available, else empty string\n- location: copy from input if provided, otherwise extract if clearly available, else empty string\n- fit_score: copy exactly from input\n- approval_status: always return \"approved\"\n\n- candidate_name:\n  - derive from the provided resume context\n  - return the candidate’s full name if clearly available\n  - do not invent a name\n  - if not available, use this name - \n {{ $('Receive Job Input').item.json.message.chat.first_name }}  {{ $('Receive Job Input').item.json.message.chat.last_name }}\n---\n\nGeneration rules:\n\n- cover_letter:\n  - professional and concise (220–300 words)\n  - tailored to the company and role\n  - use \"Dear Hiring Manager,\" unless a name is clearly available\n  - sign off using candidate_name if available\n  - do not hallucinate\n\n- hr_email_subject:\n  - short and professional\n\n- hr_email_body:\n  - concise recruiter email\n  - mention interest + strongest fit\n  - use \"Dear Hiring Manager,\" unless a name is clearly available\n  - sign off using candidate_name if available\n  - do not exaggerate\n\n- resume_improvement_suggestions:\n  - 4 to 6 short, clean, actionable bullet points\n  - focused on improving resume for THIS job\n  - no hallucinations\n\n---\n\n- user_message:\n  - short, clean update message for the user (2–3 lines max)\n  - should include:\n    - company name\n    - role\n    - what has been generated (cover letter + email draft)\n  - tone: helpful and slightly conversational\n  - example style:\n    \"Your application materials for {{role}} at {{company}} are ready. I've created a cover letter and HR email draft for you. Review and proceed when ready.\"\n\n---\n\nImportant rules:\n- Use ONLY the provided resume context\n- Do NOT invent experience, skills, or names\n- Keep outputs clean and directly usable\n- Return only valid JSON\n\n---\n\nInput fields:\nurl: {{URL}}\ncompany: {{COMPANY}}\nrole: {{ROLE}}\nlocation: {{LOCATION}}\nfit_score: {{FIT_SCORE}}\n\nResume context:\n{{PINECONE_CONTEXT}}\n\nJob data:\n{{UNIFIED_JOB_TEXT}}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1024,
+        1408
+      ],
+      "id": "d8cf8f71-3f07-45cb-8298-41e2e5731593",
+      "name": "Generate Application Materials"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "text": "=Great 👍 Starting your application process for this role.\n\nI will now:\n- Create a tracker entry\n- Tailor your resume\n- Generate a cover letter\n- Draft an email for the recruiter\n\nI’ll update you once everything is ready 🚀",
+        "additionalFields": {}
+      },
+      "id": "87ddbe26-09c9-4dbb-9559-6275fd578b8e",
+      "name": "Update Status",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        1408
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id":   "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output || $json.text || $json.response || $json;\n\nlet parsed = raw;\n\nif (typeof raw === 'string') {\n  parsed = JSON.parse(raw);\n}\n\nif (raw?.content && typeof raw.content === 'string') {\n  parsed = JSON.parse(raw.content);\n}\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        1408
+      ],
+      "id": "bf8b4f6d-d15a-4a0a-b4aa-a4e039a3fce7",
+      "name": "Build Material Output"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Application Tracker",
+          "cachedResultUrl": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Jobs",
+          "cachedResultUrl": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company": "={{ $('Build Fit Output').item.json.company }}",
+            "Role": "={{ $('Build Fit Output').item.json.job_role }}",
+            "Job Url": "={{ $json.url }}",
+            "Fit Score": "={{ $('Build Fit Output').item.json.fit_score }}",
+            "Approval Status": "={{ $json.approval_status }}",
+            "Location": "={{ $json.location }}",
+            "Resume Improvement Suggestions": "={{ $json.resume_improvement_suggestions }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Role",
+              "displayName": "Role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Job Url",
+              "displayName": "Job Url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fit Score",
+              "displayName": "Fit Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approval Status",
+              "displayName": "Approval Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Resume Improvement Suggestions",
+              "displayName": "Resume Improvement Suggestions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -464,
+        1408
+      ],
+      "id": "54d4b4d1-8887-49f0-a60b-44bd07d69a08",
+      "name": "Add Entry to Tracker"
+    },
+    {
+      "parameters": {
+        "operation": "createFromText",
+        "content": "={{ $('Build Material Output').item.json.cover_letter }}",
+        "name": "cover_letter",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Cover Letter",
+          "cachedResultUrl": ""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -256,
+        1408
+      ],
+      "id": "421df045-07cc-4899-8d5e-02f6f9e97e9c",
+      "name": "Create Cover Letter File"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('Build Material Output').item.json.hr_email_subject }}",
+        "message": "={{ $('Build Material Output').item.json.hr_email_body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -48,
+        1408
+      ],
+      "id": "816e765c-1255-496f-bf95-0ab3e02662c2",
+      "name": "Draft HR Email",
+      "webhookId": ""
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "text": "={{ $('Build Material Output').item.json.user_message }}",
+        "additionalFields": {}
+      },
+      "id": "85c39586-5428-4b5d-9d98-f395e6bfdc69",
+      "name": "Send Final Update",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        144,
+        1408
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id":   "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Work with the data in pinecone vector store to provide answer the the queries ",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "resume-profile",
+          "mode": "list",
+          "cachedResultName": "resume-profile"
+        },
+        "options": {
+          "pineconeNamespace": "resume-profile"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        -896,
+        1664
+      ],
+      "id": "b4654c15-f7a6-429c-97eb-fb051086b13c",
+      "name": "Resume Details",
+      "credentials": {
+        "pineconeApi": {
+          "id": "",
+          "name": "Job Fit Check"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -896,
+        1840
+      ],
+      "id": "487d362b-d65f-4918-adaf-2b8616e37d09",
+      "name": "Embeddings OpenAI2",
+      "credentials": {
+        "openAiApi": {
+          "id":   "",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Job Input').item.json.message.chat.id }}",
+        "text": "=Noted, Please share another job link ",
+        "additionalFields": {}
+      },
+      "id": "bd676b4f-7788-4070-82fa-bb796bc68e6f",
+      "name": "Acknowledgement",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -656,
+        1152
+      ],
+      "webhookId":   "",
+      "credentials": {
+        "telegramApi": {
+          "id":   "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## AI Job Application Copilot\n\n**Purpose**\nAutomates job application process \n(analysis → approval → material generation)\n\n**Flow**\n- Receive job link via Telegram\n- Extract clean job URL using AI\n- Acknowledge user (“working on it”)\n- Scrape job data using Apify\n- Normalize job description\n- Fetch resume context from Pinecone\n- Evaluate job fit using AI\n- If not fit → send rejection message\n- If fit → ask for approval\n- If approved:\n   - Generate cover letter\n   - Generate HR email draft\n   - Generate resume improvement suggestions\n    - Add entry in Google Sheets\n   - Create cover letter doc in Drive\n   - Send update message on Telegram\n\n",
+        "height": 528,
+        "width": 416
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2992,
+        464
+      ],
+      "id": "e952c7af-4e51-47af-a00c-b1355e29c143",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "**Tools Used**\n- Telegram\n- OpenAI / AI Agents\n- Apify\n- Pinecone\n- Google Sheets\n- Google Drive\n\n**Outputs**\n- Fit score\n- Cover letter\n- HR email draft\n- Resume suggestions\n- Sheet entry + doc link\n- Telegram updates",
+        "height": 352
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2496,
+        624
+      ],
+      "id": "f9d64ed4-f99a-4f78-9235-fbeb906b1a28",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "##Purpose\nConvert resume into searchable vector format for AI workflows\n\n**Flow**\n- Fetch resume from Google Drive\n- Extract text\n- Split into chunks\n- Generate embeddings\n- Store in Pinecone with metadata\n- Stored Data\n- Text chunks\n- Embeddings\n- Metadata (section, source, index)\n\n**Usage**\n- Retrieve relevant resume context\n- Used in:\n   - Job fit evaluation\n   - Cover letter generation\n\n**Tools Used**\n- Google Drive\n- Embedding model\n- Pinecone",
+        "height": 544,
+        "width": 272
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2304,
+        1200
+      ],
+      "id": "",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        -2128,
+        736
+      ],
+      "id": "f3641ce9-e0d1-411b-a170-312202c48a76",
+      "name": "DeepSeek Chat Model1"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "my_resume.docx",
+          "cachedResultUrl": ""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -2976,
+        1200
+      ],
+      "id": "ecbf4b8f-cf1d-4551-b1e2-5b23c690d1b0",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -2960,
+        1456
+      ],
+      "id": "6a4d6980-d1bf-4d3b-8283-1e5925c6911f",
+      "name": "Embeddings OpenAI3",
+      "credentials": {
+        "openAiApi": {
+          "id":   "",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -1696,
+        1360
+      ],
+      "id": "b722a1db-5966-4ac4-b3b8-7db57e6cd5dc",
+      "name": "Embeddings OpenAI4",
+      "credentials": {
+        "openAiApi": {
+          "id":   "",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        -2688,
+        1648
+      ],
+      "id": "9d254895-1c6c-4cab-8910-222c36162630",
+      "name": "Recursive Character Text Splitter1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Evaluate Job Fit",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Application Materials",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Info": {
+      "ai_tool": [
+        [
+          {
+            "node": "Evaluate Job Fit",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader1": {
+      "ai_document": [
+        [
+          {
+            "node": "Profile Data",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Job Input": {
+      "main": [
+        [
+          {
+            "node": "Extract Job URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Job URL": {
+      "main": [
+        [
+          {
+            "node": "Build Input Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Input Fields": {
+      "main": [
+        [
+          {
+            "node": "Send Acknowledgement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Acknowledgement": {
+      "main": [
+        [
+          {
+            "node": "Route Valid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Valid Input": {
+      "main": [
+        [
+          {
+            "node": "Scrape Job Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Job Page": {
+      "main": [
+        [
+          {
+            "node": "Fetch Scraped Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Scraped Data": {
+      "main": [
+        [
+          {
+            "node": "Normalize Job Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Job Data": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Job Fit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Job Fit": {
+      "main": [
+        [
+          {
+            "node": "Build Fit Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Fit Output": {
+      "main": [
+        [
+          {
+            "node": "Route Fit Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Fit Decision": {
+      "main": [
+        [
+          {
+            "node": "Request Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Rejection Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Approval": {
+      "main": [
+        [
+          {
+            "node": "Route Approval Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Approval Decision": {
+      "main": [
+        [
+          {
+            "node": "Update Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Acknowledgement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Application Materials": {
+      "main": [
+        [
+          {
+            "node": "Build Material Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status": {
+      "main": [
+        [
+          {
+            "node": "Generate Application Materials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Material Output": {
+      "main": [
+        [
+          {
+            "node": "Add Entry to Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Entry to Tracker": {
+      "main": [
+        [
+          {
+            "node": "Create Cover Letter File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Cover Letter File": {
+      "main": [
+        [
+          {
+            "node": "Draft HR Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft HR Email": {
+      "main": [
+        [
+          {
+            "node": "Send Final Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume Details": {
+      "ai_tool": [
+        [
+          {
+            "node": "Generate Application Materials",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Resume Details",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Job URL",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file1": {
+      "main": [
+        [
+          {
+            "node": "Profile Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI3": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Profile Data",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI4": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Resume Info",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter1": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader1",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "506c8ed0-a7ec-4da5-b01c-aaae22bac0bc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "id": "hOejIxkwbctEtXmN",
+  "tags": []
+}
